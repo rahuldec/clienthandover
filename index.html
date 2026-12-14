@@ -4,15 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Client Handover</title>
+<link rel="icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;700&family=IBM+Plex+Mono:wght@500&family=Instrument+Sans:wght@400;500;600&family=Inter:wght@400;500;600&family=Lora:wght@600&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#f6f2ea; --card:#fffdf9; --ink:#2b2622; --mute:#7a7068; --line:#e6ddd0; --accent:#e8742c; --ok:#2f8f5b; --warn:#c98a12; --no:#b84a3a; }
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.5 Inter,system-ui,sans-serif; color:var(--ink); background:var(--bg); display:grid; grid-template-columns:240px 1fr; min-height:100vh; }
   h1,h2,h3 { font-family:Lora,Georgia,serif; font-weight:600; margin:0; }
   aside { background:var(--card); border-right:1px solid var(--line); padding:20px 14px; display:flex; flex-direction:column; gap:12px; }
-  aside h1 { font-size:20px; } aside h1 span { color:var(--accent); }
+  aside h1 { font-size:20px; display:flex; align-items:center; gap:8px; } aside h1 span { color:var(--accent); } aside h1 img { width:34px; height:34px; }
+  .me { border-top:1px solid var(--line); padding-top:10px; font-size:12px; color:var(--mute); display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  .me b { color:var(--ink); display:block; font-size:13px; }
+
+  /* Login: same scene as odmom (src/routes/login.tsx + styles.css) */
+  #login { display:none; }
+  body.locked { display:block; } body.locked > aside, body.locked > main { display:none; } body.locked #login { display:flex; }
+  .login-stage { position:relative; min-height:100vh; min-height:100svh; align-items:center; justify-content:center; overflow:hidden; padding:1.5rem 1rem 2rem; background:#9bc1e5; font-family:"Instrument Sans",system-ui,sans-serif; color:#2A1613; }
+  .login-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:left center; pointer-events:none; user-select:none; }
+  .login-panel { position:relative; z-index:10; width:min(100%,25rem); padding-top:2rem; }
+  @media (min-width:900px) { .login-panel { margin-left:auto; margin-right:max(1.5rem, calc(22.5vw - 12.5rem)); } .login-bg { object-position:70% center; } }
+  @media (max-width:420px) { .login-bg { object-position:30% center; } .login-card { padding:1.25rem !important; } }
+  .login-card { border:1px solid #EDDFD7; border-radius:1.5rem; background:#fff; padding:1.5rem; box-shadow:0 24px 72px -36px rgba(42,22,19,.34), 0 5px 18px -12px rgba(42,22,19,.22); }
+  .smiley-slot { display:flex; justify-content:center; margin:-3.5rem 0 .375rem; }
+  .smiley-tilt { transform:translate3d(var(--sx,0),var(--sy,0),0) rotate(var(--tilt,0deg)) scale(var(--sc,1)); transition:transform 280ms cubic-bezier(.22,1,.36,1); }
+  .smiley-badge { width:4.5rem; height:4.5rem; border:1px solid #EDDFD7; border-radius:50%; background:#fff; padding:.25rem; box-shadow:0 12px 28px -16px rgba(42,22,19,.35), 0 2px 8px -4px rgba(42,22,19,.18); }
+  .smiley-motion { width:100%; height:100%; transform-origin:center 75%; }
+  .smiley-motion img { width:100%; height:100%; border-radius:50%; object-fit:contain; }
+  .smiley-motion[data-state=idle] { animation:sFloat 4.5s ease-in-out infinite; }
+  .smiley-motion[data-state=happy] { animation:sWobble .72s cubic-bezier(.36,.07,.19,.97) both; }
+  .smiley-motion[data-state=loading] { animation:sBounce .68s ease-in-out infinite; }
+  @keyframes sFloat { 50% { transform:translateY(-2px); } }
+  @keyframes sWobble { 18% { transform:rotate(-14deg) scale(1.08); } 36% { transform:rotate(12deg) scale(1.1); } 54% { transform:rotate(-9deg) scale(1.07); } 72% { transform:rotate(6deg) scale(1.04); } 88% { transform:rotate(-2deg) scale(1.01); } }
+  @keyframes sBounce { 0%,100% { transform:translateY(0) scale(1.04,.96); } 45% { transform:translateY(-9px) scale(.97,1.04); } }
+  @media (prefers-reduced-motion:reduce) { .smiley-tilt { transition:none; } .smiley-motion { animation:none !important; } }
+  .login-card h1 { font:700 1.5rem Gabarito,system-ui,sans-serif; text-align:center; }
+  .login-card .sub { text-align:center; margin:.25rem 0 1.25rem; }
+  .login-card .sub, .login-card .hint { font-size:.875rem; color:#8A6A61; }
+  .login-card .hint { margin:0 0 1rem; }
+  .tabs { display:flex; border:1px solid #EDDFD7; background:#F8EBE2; border-radius:.75rem; padding:4px; margin-bottom:1.25rem; }
+  .tabs button { flex:1; height:2.5rem; border:0; background:none; border-radius:.5rem; font-weight:600; color:#8A6A61; }
+  .tabs button[aria-pressed=true] { background:#fff; color:#2A1613; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .login-card form { display:none; } .login-card form.show { display:block; }
+  .fld { position:relative; margin-bottom:.75rem; }
+  .fld input { width:100%; height:3rem; border-radius:.75rem; border-color:#EDDFD7; padding:0 .9rem; font-size:15px; }
+  .fld input.mob { padding-left:2.75rem; font-family:"IBM Plex Mono",monospace; letter-spacing:.15em; }
+  .fld .cc { position:absolute; left:.75rem; top:50%; transform:translateY(-50%); font-size:.875rem; color:#8A6A61; }
+  .fld .eye { position:absolute; right:.4rem; top:50%; transform:translateY(-50%); border:0; background:none; color:#8A6A61; padding:.5rem; }
+  .otp { display:flex; gap:.5rem; margin-bottom:1rem; } .otp input { width:100%; height:3rem; border-radius:.75rem; text-align:center; font:700 1.25rem "IBM Plex Mono",monospace; padding:0; }
+  .err { display:none; background:rgba(192,57,43,.1); color:#C0392B; font-size:.75rem; border-radius:.375rem; padding:.5rem .75rem; margin-bottom:.75rem; } .err.show { display:block; }
+  .go { width:100%; height:2.75rem; border:0; border-radius:.75rem; background:#7C1D13; color:#FBF6F2; font-weight:600; font-size:15px; }
+  .go:disabled { opacity:.5; cursor:not-allowed; }
+  .link { width:100%; border:0; background:none; color:#8A6A61; font-size:.75rem; margin-top:.5rem; }
   #list { list-style:none; margin:0; padding:0; flex:1; overflow:auto; }
   #list li { padding:8px 10px; border-radius:8px; cursor:pointer; }
   #list li:hover { background:var(--bg); }
@@ -40,6 +83,10 @@
   button.add { border-style:dashed; color:var(--mute); }
   select.st-in { color:var(--ok); } select.st-trial { color:var(--warn); } select.st-no { color:var(--no); }
   .actions { display:flex; gap:8px; margin-left:auto; }
+  .req { color:var(--no); }
+  input.rec { width:100%; } input.rec.bad { border-color:var(--no); }
+  .rec-err { color:var(--no); font-size:12px; margin:6px 0 0; }
+  #list .miss { color:var(--no); }
   .empty { color:var(--mute); padding:60px 0; text-align:center; }
   #summary { display:none; }
   @media (max-width:760px) { body { grid-template-columns:1fr; } aside { border-right:none; border-bottom:1px solid var(--line); } main { padding:18px; } .row.sh,.row.md { grid-template-columns:1fr 1fr; } }
@@ -53,14 +100,50 @@
   }
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="login" class="login-stage">
+  <img class="login-bg" src="login-bg.webp" alt="" aria-hidden="true">
+  <div class="login-panel">
+    <section class="login-card" aria-label="Okie Dokie staff sign in">
+      <div class="smiley-slot" aria-hidden="true"><div class="smiley-tilt" id="tilt"><div class="smiley-badge"><div class="smiley-motion" id="smiley" data-state="idle"><img src="logo.png" alt="" draggable="false"></div></div></div></div>
+      <h1>Welcome back, friend.</h1>
+      <p class="sub">Sign in to continue.</p>
+      <div class="tabs" id="tabs"><button type="button" data-mode="password" aria-pressed="true">🔑 Password</button><button type="button" data-mode="otp" aria-pressed="false">📱 OTP</button></div>
+
+      <form id="f-password" class="show">
+        <p class="hint">Use your registered staff account</p>
+        <div class="fld"><span class="cc">+91</span><input class="mob" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number" aria-label="Mobile number" autocomplete="tel-national" data-mob></div>
+        <div class="fld"><input id="pw" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" style="padding-right:3rem"><button type="button" class="eye" id="eye" aria-label="Show password">👁</button></div>
+        <p class="err"></p>
+        <button class="go" disabled>Sign in →</button>
+      </form>
+
+      <form id="f-mobile">
+        <p class="hint">We'll send a one-time password to your mobile</p>
+        <div class="fld"><span class="cc">+91</span><input class="mob" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number" aria-label="Mobile number" autocomplete="tel-national" data-mob></div>
+        <p class="err"></p>
+        <button class="go" disabled>Get OTP →</button>
+      </form>
+
+      <form id="f-otp">
+        <p style="font:600 1.125rem Gabarito,sans-serif;margin:0">Enter OTP</p>
+        <p class="hint" id="sentTo"></p>
+        <div class="otp"><input inputmode="numeric" maxlength="6" aria-label="OTP digit 1"><input inputmode="numeric" maxlength="6" aria-label="OTP digit 2"><input inputmode="numeric" maxlength="6" aria-label="OTP digit 3"><input inputmode="numeric" maxlength="6" aria-label="OTP digit 4"><input inputmode="numeric" maxlength="6" aria-label="OTP digit 5"><input inputmode="numeric" maxlength="6" aria-label="OTP digit 6"></div>
+        <p class="err"></p>
+        <button class="go" disabled>Verify &amp; Sign in</button>
+        <button type="button" class="link" id="changeNum">↺ Change number</button>
+      </form>
+    </section>
+  </div>
+</div>
 <aside>
-  <h1>Client <span>Handover</span></h1>
+  <h1><img src="logo.png" alt="">Client <span>Handover</span></h1>
   <button class="primary" id="new">+ New client</button>
   <ul id="list"></ul>
   <div style="display:flex;gap:6px">
     <button id="export" title="Download all handovers as JSON">Export</button>
   </div>
+  <div class="me"><span>Signed in as<b id="meName"></b></span><button id="logout">Log out</button></div>
 </aside>
 <main id="editor"></main>
 <section id="summary"></section>
@@ -80,11 +163,12 @@ let cur = data[0]?.id;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const client = () => data.find(c => c.id === cur);
+const hasRecording = c => /^https:\/\/\S+$/.test((c.recording || '').trim());
 const today = () => new Date().toISOString().slice(0, 10);
 
 function blank() {
   return {
-    id: crypto.randomUUID(), client: '', date: today(), handedBy: '', handedTo: '',
+    id: crypto.randomUUID(), client: '', date: today(), handedBy: '', handedTo: '', recording: '',
     stakeholders: [{ name: '', designation: '', mobile: '' }],
     modules: DEFAULT_MODULES.map(([name, status]) => ({ name, status, notes: '' })),
     openPoints: [],
@@ -108,7 +192,7 @@ function renderList() {
   $('#list').innerHTML = data.map(c => {
     const open = c.openPoints.filter(p => !p.done).length;
     return `<li data-id="${c.id}" class="${c.id === cur ? 'on' : ''}">${esc(c.client || 'Untitled client')}
-      <small>${esc(c.date)}${open ? ` · ${open} open point${open > 1 ? 's' : ''}` : ''}</small></li>`;
+      <small>${esc(c.date)}${open ? ` · ${open} open point${open > 1 ? 's' : ''}` : ''}${hasRecording(c) ? '' : ' · <span class="miss">Recording missing</span>'}</small></li>`;
   }).join('') || '<li style="color:var(--mute);cursor:default">No clients yet</li>';
 }
 
@@ -132,6 +216,11 @@ function renderEditor() {
     <div class="actions"><button data-act="print">Print / PDF</button><button data-act="remove-client">Delete</button></div>
   </div>
 
+  <div class="card"><h2>Google Meet recording <span class="req" title="Mandatory">*</span></h2>
+    <input type="url" data-k="recording" value="${esc(c.recording)}" placeholder="https://" aria-label="Google Meet recording link (mandatory)" aria-required="true" class="rec ${hasRecording(c) ? '' : 'bad'}">
+    <p class="rec-err" id="recErr" ${hasRecording(c) ? 'hidden' : ''}>Mandatory: paste the Google Meet recording link (starting with https://).</p>
+  </div>
+
   <div class="card"><h2>Key stakeholders</h2>
     <div class="row sh cols"><span>Name</span><span>Designation</span><span>Mobile</span><span></span></div>
     ${c.stakeholders.map((s, i) => `<div class="row sh">
@@ -147,7 +236,7 @@ function renderEditor() {
     ${c.modules.map((m, i) => `<div class="row md">
       <input data-k="modules.${i}.name" value="${esc(m.name)}" placeholder="Module">
       <select data-k="modules.${i}.status" class="${STATUSES[m.status]}">${Object.keys(STATUSES).map(s => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
-      <input data-k="modules.${i}.notes" value="${esc(m.notes)}" placeholder="e.g. Using HDFC system, agrees to switch, meeting needed">
+      <input data-k="modules.${i}.notes" value="${esc(m.notes)}">
       ${del(`modules.${i}`)}</div>`).join('')}
     <button class="add" data-act="add" data-k="modules">+ Add module</button>
   </div>
@@ -171,6 +260,7 @@ function renderSummary() {
   $('#summary').innerHTML = `
     <h1>Client Handover <span>·</span> ${esc(c.client)}</h1>
     <p class="meta">Date: ${esc(c.date)}${c.handedBy ? ` · Existing RM: ${esc(c.handedBy)}` : ''}${c.handedTo ? ` · New RM: ${esc(c.handedTo)}` : ''}</p>
+    <p class="meta">Google Meet recording: ${esc(c.recording)}</p>
     <h3>Key stakeholders</h3>
     <table><tr><th>Name</th><th>Designation</th><th>Mobile</th></tr>${c.stakeholders.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.designation)}</td><td>${esc(s.mobile)}</td></tr>`).join('')}</table>
     <h3>Modules currently in use</h3>${modList('In use')}
@@ -191,13 +281,17 @@ $('#editor').addEventListener('input', e => {
   o[last] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (e.target.type === 'checkbox') e.target.closest('.row').classList.toggle('done', e.target.checked);
   if (e.target.tagName === 'SELECT') e.target.className = STATUSES[e.target.value];
+  if (k === 'recording') { e.target.classList.toggle('bad', !hasRecording(client())); $('#recErr').hidden = hasRecording(client()); }
   save();
 });
 
 $('#editor').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const c = client(), k = b.dataset.k;
-  if (b.dataset.act === 'print') return window.print();
+  if (b.dataset.act === 'print') {
+    if (!hasRecording(c)) { $('#recErr').hidden = false; $('[data-k=recording]').focus(); return alert('Add the Google Meet recording link before printing. It is mandatory.'); }
+    return window.print();
+  }
   if (b.dataset.act === 'remove-client') {
     if (!confirm(`Delete handover for "${c.client || 'Untitled client'}"? This cannot be undone.`)) return;
     data = data.filter(x => x !== c); cur = data[0]?.id;
@@ -217,7 +311,95 @@ $('#export').onclick = () => {
 console.assert(esc('<a "b">') === '&lt;a &quot;b&quot;&gt;', 'esc');
 { const o = { m: [{ n: 1 }] }; const [p, k] = at(o, 'm.0.n'); p[k] = 2; console.assert(o.m[0].n === 2, 'at'); }
 
-renderList(); renderEditor(); renderSummary();
+// ── Login (same ERP auth + session shape as odmom) ──────────────────────────
+const AUTH_KEY = 'client-handover-auth';
+const getSession = () => { try { return JSON.parse(localStorage.getItem(AUTH_KEY)); } catch { return null; } };
+let mobile = '';
+
+function showApp(s) {
+  document.body.classList.remove('locked');
+  $('#meName').textContent = s.name;
+  renderList(); renderEditor(); renderSummary();
+}
+
+function showForm(id) {
+  document.querySelectorAll('.login-card form').forEach(f => f.classList.toggle('show', f.id === id));
+  document.querySelectorAll('.err').forEach(e => e.classList.remove('show'));
+  $('#tabs').style.display = id === 'f-otp' ? 'none' : 'flex';
+  smiley();
+}
+
+const otpInputs = [...document.querySelectorAll('.otp input')];
+function smiley(loading = false) {
+  const otpStep = $('#f-otp').classList.contains('show');
+  const happy = otpStep ? otpInputs.every(i => i.value) : mobile.length === 10;
+  $('#smiley').dataset.state = loading ? 'loading' : happy ? 'happy' : 'idle';
+  document.querySelectorAll('.login-card form').forEach(f => { const b = f.querySelector('.go'); b.disabled = loading || !ready(f.id); });
+}
+function ready(id) {
+  if (id === 'f-password') return mobile.length === 10 && !!$('#pw').value;
+  if (id === 'f-mobile') return mobile.length === 10;
+  return otpInputs.map(i => i.value).join('').length >= 4;
+}
+
+async function call(form, body, label) {
+  const btn = form.querySelector('.go'), err = form.querySelector('.err'), text = btn.textContent;
+  err.classList.remove('show'); btn.textContent = label; smiley(true);
+  try {
+    const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile, ...body }) });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.message || 'Something went wrong');
+    return json;
+  } catch (e) { err.textContent = e.message; err.classList.add('show'); throw e; }
+  finally { btn.textContent = text; smiley(); }
+}
+
+function finish({ name }) {
+  const s = { mobile, name: name || `+91 ${mobile}` };
+  localStorage.setItem(AUTH_KEY, JSON.stringify(s));
+  showApp(s);
+}
+
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]'); if (!b) return;
+  $('#tabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  showForm(b.dataset.mode === 'otp' ? 'f-mobile' : 'f-password');
+});
+document.querySelectorAll('[data-mob]').forEach(inp => inp.addEventListener('input', () => {
+  mobile = inp.value = inp.value.replace(/\D/g, '').slice(0, 10);
+  document.querySelectorAll('[data-mob]').forEach(o => { o.value = mobile; });
+  smiley();
+}));
+document.querySelectorAll('.login-card input').forEach(inp => inp.addEventListener('focus', () => {
+  const t = $('#tilt').style, i = otpInputs.indexOf(inp);
+  const [tilt, x] = inp.id === 'pw' ? ['7deg', '3px'] : i >= 0 ? [`${((i - 2.5) / 2.5 * 8).toFixed(1)}deg`, `${((i - 2.5) / 2.5 * 4).toFixed(1)}px`] : ['-6deg', '-3px'];
+  t.setProperty('--tilt', tilt); t.setProperty('--sx', x); t.setProperty('--sy', '2px'); t.setProperty('--sc', '1.03');
+}));
+$('.login-card').addEventListener('focusout', e => { if (!$('.login-card').contains(e.relatedTarget)) $('#tilt').removeAttribute('style'); });
+$('#pw').addEventListener('input', () => smiley());
+$('#eye').onclick = () => { const p = $('#pw'); p.type = p.type === 'password' ? 'text' : 'password'; $('#eye').setAttribute('aria-label', p.type === 'password' ? 'Show password' : 'Hide password'); };
+
+otpInputs.forEach((inp, i) => {
+  inp.addEventListener('input', () => {
+    const d = inp.value.replace(/\D/g, '');
+    if (d.length > 1) { d.slice(0, 6).split('').forEach((c, j) => { if (otpInputs[j]) otpInputs[j].value = c; }); otpInputs[Math.min(d.length, 5)].focus(); }
+    else { inp.value = d; if (d && i < 5) otpInputs[i + 1].focus(); }
+    smiley();
+  });
+  inp.addEventListener('keydown', e => { if (e.key === 'Backspace' && !inp.value && i > 0) { otpInputs[i - 1].value = ''; otpInputs[i - 1].focus(); smiley(); } });
+});
+
+$('#f-password').onsubmit = async e => { e.preventDefault(); try { finish(await call(e.target, { action: 'password', password: $('#pw').value }, 'Signing in…')); } catch {} };
+$('#f-mobile').onsubmit = async e => {
+  e.preventDefault();
+  try { await call(e.target, { action: 'send-otp' }, 'Sending…'); $('#sentTo').textContent = `Sent to +91 ${mobile}`; otpInputs.forEach(i => { i.value = ''; }); showForm('f-otp'); otpInputs[0].focus(); } catch {}
+};
+$('#f-otp').onsubmit = async e => { e.preventDefault(); try { finish(await call(e.target, { action: 'verify-otp', otp: otpInputs.map(i => i.value).join('') }, 'Verifying…')); } catch {} };
+$('#changeNum').onclick = () => showForm('f-mobile');
+$('#logout').onclick = () => { localStorage.removeItem(AUTH_KEY); location.reload(); };
+
+const session = getSession();
+if (session?.mobile) showApp(session); else smiley();
 </script>
 </body>
 </html>
