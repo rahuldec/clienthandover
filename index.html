@@ -104,6 +104,7 @@
     #summary h3 { font-size:15px; margin:18px 0 6px; border-bottom:2px solid var(--accent); padding-bottom:3px; }
     #summary table { width:100%; border-collapse:collapse; } #summary td,#summary th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
     #summary .meta { color:var(--mute); }
+    #summary table.rm { margin:10px 0 4px; } #summary table.rm th { width:50%; color:var(--mute); font-weight:500; font-size:12px; } #summary table.rm td { font:600 16px Lora,Georgia,serif; }
   }
 </style>
 </head>
@@ -331,7 +332,8 @@ function renderSummary() {
   const ck = rows => rows.length ? `<table>${rows.map(r => `<tr><td style="width:24px">${r.done ? '✔' : '☐'}</td><td>${esc(r.text)}</td></tr>`).join('')}</table>` : '<p class="meta">None</p>';
   $('#summary').innerHTML = `
     <div class="pdf-head"><img src="logo.png" alt="Okie Dokie"><h1>Client Handover <span>·</span> ${esc(c.client)}</h1></div>
-    <p class="meta">Date: ${esc(c.date)}${c.handedBy ? ` · Existing RM: ${esc(c.handedBy)}` : ''}${c.handedTo ? ` · New RM: ${esc(c.handedTo)}` : ''}</p>
+    <p class="meta">Handover date: ${esc(c.date)}</p>
+    <table class="rm"><tr><th>Existing RM</th><th>New RM</th></tr><tr><td>${esc(c.handedBy || '—')}</td><td>${esc(c.handedTo || '—')}</td></tr></table>
     <p class="meta">Google Meet recording: ${esc(c.recording)}</p>
     <h3>Client status</h3>
     <table>
