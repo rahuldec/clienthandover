@@ -151,12 +151,13 @@
   <div class="me"><span>Signed in as<b id="meName"></b></span><button id="logout">Log out</button></div>
 </aside>
 <main id="editor"></main>
+<datalist id="module-list"></datalist>
 <section id="summary"></section>
 
 <script>
 const KEY = 'client-handover-v1';
 const STATUSES = { 'In use': 'st-in', 'Trial': 'st-trial', 'Not in use': 'st-no' };
-const MODULES = ['Fee', 'Examination', 'Attendance', 'Online Payments', 'Mobile App', 'Front Desk', 'Library', 'COE', 'NAAC', 'Advance', 'Admission'];
+const MODULES = ['Fee', 'Examination', 'Attendance', 'Online Payments', 'Mobile App', 'Library', 'COE', 'NAAC', 'Advance', 'Admission'];
 
 // Handovers live on the server (api/handovers.js), shared by every signed-in user.
 // shortcut: edits are last-write-wins per handover; two people editing the same client at once can overwrite each other.
@@ -168,6 +169,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&
 const client = () => data.find(c => c.id === cur);
 const hasRecording = c => /^https:\/\/\S+$/.test((c.recording || '').trim());
 const unsetModules = c => c.modules.filter(m => !m.status).length;
+document.getElementById('module-list').innerHTML = MODULES.map(m => `<option value="${m}">`).join('');
 const WORK_TYPES = ['Utility', 'Report', 'Other'];
 const NATURES = ['Active', 'Inactive', 'Hyper-active'];
 const PAYMENTS = ['Clear', 'Pending', 'Overdue'];
@@ -247,7 +249,7 @@ const checklist = (key, rows, placeholder) => rows.map((r, i) => `
 
 // Rows keep their index in c.modules so data-k paths stay valid across both sections.
 const modRows = (c, keep) => c.modules.map((m, i) => !keep(m) ? '' : `<div class="row md">
-      ${pick(`modules.${i}.name`, m.name, MODULES.includes(m.name) || !m.name ? MODULES : [m.name, ...MODULES])}
+      <input list="module-list" data-k="modules.${i}.name" value="${esc(m.name)}" placeholder="Pick or type module" aria-label="Module">
       <select data-k="modules.${i}.status" class="${STATUSES[m.status] || 'bad'}" aria-required="true"><option value="">Select</option>${Object.keys(STATUSES).map(s => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <input data-k="modules.${i}.notes" value="${esc(m.notes)}" aria-label="Notes">
       ${del(`modules.${i}`)}</div>`).join('');
