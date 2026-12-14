@@ -173,7 +173,7 @@ function blank() {
   return {
     id: crypto.randomUUID(), client: '', date: today(), handedBy: '', handedTo: '', recording: '', nature: '', payment: '', outstanding: '', paymentNotes: '',
     stakeholders: [{ name: '', designation: '', mobile: '' }],
-    modules: MODULES.map(name => ({ name, status: 'In use', notes: '' })),
+    modules: MODULES.map(name => ({ name, status: '', notes: '' })),
     customWork: [],
     openPoints: [],
     access: [{ text: 'WhatsApp Daily Queries group', done: false }, { text: 'Asana project', done: false }],
@@ -280,7 +280,7 @@ function renderEditor() {
     <div class="row md cols"><span>Module</span><span>Status</span><span>Notes / next step</span><span></span></div>
     ${c.modules.map((m, i) => `<div class="row md">
       ${pick(`modules.${i}.name`, m.name, MODULES.includes(m.name) || !m.name ? MODULES : [m.name, ...MODULES])}
-      <select data-k="modules.${i}.status" class="${STATUSES[m.status]}">${Object.keys(STATUSES).map(s => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <select data-k="modules.${i}.status" class="${STATUSES[m.status] || ''}"><option value="">Select</option>${Object.keys(STATUSES).map(s => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <input data-k="modules.${i}.notes" value="${esc(m.notes)}">
       ${del(`modules.${i}`)}</div>`).join('')}
     <button class="add" data-act="add" data-k="modules">+ Add module</button>
@@ -326,6 +326,7 @@ function renderSummary() {
     <h3>Modules currently in use</h3>${modList('In use')}
     ${by('Trial').length ? `<h3>Modules on trial</h3>${modList('Trial')}` : ''}
     <h3>Modules not in use</h3>${modList('Not in use')}
+    ${by('').length ? `<h3>Modules with status not set</h3>${modList('')}` : ''}
     <h3>Custom work</h3>${(c.customWork || []).length ? `<table>${c.customWork.map(w => `<tr><td style="width:40%">${esc(w.name)}</td><td>${esc(w.notes)}</td></tr>`).join('')}</table>` : '<p class="meta">None</p>'}
     <h3>Critical open points</h3>${ck(c.openPoints)}
     <h3>WhatsApp group / Asana access</h3>${ck(c.access)}`;
@@ -341,7 +342,7 @@ $('#editor').addEventListener('input', e => {
   const [o, last] = at(client(), k);
   o[last] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (e.target.type === 'checkbox') e.target.closest('.row').classList.toggle('done', e.target.checked);
-  if (k.endsWith('.status')) e.target.className = STATUSES[e.target.value];
+  if (k.endsWith('.status')) e.target.className = STATUSES[e.target.value] || '';
   if (k === 'recording') { e.target.classList.toggle('bad', !hasRecording(client())); $('#recErr').hidden = hasRecording(client()); }
   save();
 });
@@ -362,7 +363,7 @@ $('#editor').addEventListener('click', e => {
     }).catch(err => { b.disabled = false; alert('Could not delete: ' + err.message); });
     return;
   }
-  if (b.dataset.act === 'add') c[k].push({ stakeholders: { name: '', designation: '', mobile: '' }, modules: { name: '', status: 'In use', notes: '' }, customWork: { name: '', notes: '' } }[k] || { text: '', done: false });
+  if (b.dataset.act === 'add') c[k].push({ stakeholders: { name: '', designation: '', mobile: '' }, modules: { name: '', status: '', notes: '' }, customWork: { name: '', notes: '' } }[k] || { text: '', done: false });
   if (b.dataset.act === 'del') { const [arr, i] = at(c, k); arr.splice(+i, 1); }
   save(); renderEditor();
 });
