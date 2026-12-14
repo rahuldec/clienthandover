@@ -60,8 +60,6 @@
   <ul id="list"></ul>
   <div style="display:flex;gap:6px">
     <button id="export" title="Download all handovers as JSON">Export</button>
-    <button id="importBtn" title="Load handovers from a JSON export">Import</button>
-    <input type="file" id="import" accept=".json,application/json" hidden>
   </div>
 </aside>
 <main id="editor"></main>
@@ -75,7 +73,7 @@ const DEFAULT_MODULES = [
   ['GPS Tracking', 'In use'], ['Class Test', 'In use'], ['Front Desk (Utility Module)', 'Trial'], ['Fee Module', 'Not in use'],
 ];
 
-// shortcut: data lives in this browser's localStorage only; use Export/Import to move it. Add a backend (Sheets/Supabase) if the team needs one shared list.
+// shortcut: data lives in this browser's localStorage only; Export downloads a JSON backup. Add a backend (Sheets/Supabase) if the team needs one shared list.
 let data = JSON.parse(localStorage.getItem(KEY) || '[]');
 let cur = data[0]?.id;
 
@@ -213,18 +211,6 @@ $('#export').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `client-handovers-${today()}.json`; a.click();
-};
-$('#importBtn').onclick = () => $('#import').click();
-$('#import').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try {
-    const rows = JSON.parse(await f.text());
-    if (!Array.isArray(rows) || rows.some(r => !r.id || !Array.isArray(r.modules))) throw new Error('not a handover export');
-    const ids = new Set(rows.map(r => r.id));
-    data = [...rows, ...data.filter(c => !ids.has(c.id))]; // imported copies win over local ones with the same id
-    save(); select(data[0]?.id);
-  } catch (err) { alert('Could not import: ' + err.message); }
-  e.target.value = '';
 };
 
 // self-check
