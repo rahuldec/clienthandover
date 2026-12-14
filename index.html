@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Client Handover</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f6f2ea; --card:#fffdf9; --ink:#2b2622; --mute:#7a7068; --line:#e6ddd0; --accent:#e8742c; --ok:#2f8f5b; --warn:#c98a12; --no:#b84a3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 Inter,system-ui,sans-serif; color:var(--ink); background:var(--bg); display:grid; grid-template-columns:240px 1fr; min-height:100vh; }
+  h1,h2,h3 { font-family:Lora,Georgia,serif; font-weight:600; margin:0; }
+  aside { background:var(--card); border-right:1px solid var(--line); padding:20px 14px; display:flex; flex-direction:column; gap:12px; }
+  aside h1 { font-size:20px; } aside h1 span { color:var(--accent); }
+  #list { list-style:none; margin:0; padding:0; flex:1; overflow:auto; }
+  #list li { padding:8px 10px; border-radius:8px; cursor:pointer; }
+  #list li:hover { background:var(--bg); }
+  #list li.on { background:#fbe6d8; color:#8a3c10; font-weight:600; }
+  #list small { display:block; color:var(--mute); font-weight:400; }
+  main { padding:28px 36px; max-width:960px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; }
+  .card h2 { font-size:17px; margin-bottom:12px; }
+  .head { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-bottom:16px; }
+  .head label { display:flex; flex-direction:column; gap:4px; color:var(--mute); font-size:12px; }
+  .head input[data-k=client] { font:600 22px Lora,Georgia,serif; width:340px; }
+  input,select,textarea { font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:7px; padding:6px 9px; }
+  input:focus,select:focus,textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .row { display:grid; gap:8px; align-items:center; margin-bottom:8px; }
+  .row.sh { grid-template-columns:1.2fr 1fr 150px 32px; }
+  .row.md { grid-template-columns:1fr 130px 1.6fr 32px; }
+  .row.ck { grid-template-columns:22px 1fr 32px; }
+  .row.ck input[type=checkbox] { width:18px; height:18px; accent-color:var(--ok); }
+  .row.ck.done input[type=text] { text-decoration:line-through; color:var(--mute); }
+  .cols { font-size:12px; color:var(--mute); margin-bottom:4px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:7px; padding:6px 12px; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.x { padding:4px 0; color:var(--mute); border:none; background:none; font-size:18px; }
+  button.x:hover { color:var(--no); }
+  button.add { border-style:dashed; color:var(--mute); }
+  select.st-in { color:var(--ok); } select.st-trial { color:var(--warn); } select.st-no { color:var(--no); }
+  .actions { display:flex; gap:8px; margin-left:auto; }
+  .empty { color:var(--mute); padding:60px 0; text-align:center; }
+  #summary { display:none; }
+  @media (max-width:760px) { body { grid-template-columns:1fr; } aside { border-right:none; border-bottom:1px solid var(--line); } main { padding:18px; } .row.sh,.row.md { grid-template-columns:1fr 1fr; } }
+  @media print {
+    body { display:block; background:#fff; } aside, main { display:none; }
+    #summary { display:block; padding:0 8px; }
+    #summary h1 { font-size:24px; } #summary h1 span { color:var(--accent); }
+    #summary h3 { font-size:15px; margin:18px 0 6px; border-bottom:2px solid var(--accent); padding-bottom:3px; }
+    #summary table { width:100%; border-collapse:collapse; } #summary td,#summary th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+    #summary .meta { color:var(--mute); }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Client <span>Handover</span></h1>
+  <button class="primary" id="new">+ New client</button>
+  <ul id="list"></ul>
+  <div style="display:flex;gap:6px">
+    <button id="export" title="Download all handovers as JSON">Export</button>
+    <button id="importBtn" title="Load handovers from a JSON export">Import</button>
+    <input type="file" id="import" accept=".json,application/json" hidden>
+  </div>
+</aside>
+<main id="editor"></main>
+<section id="summary"></section>
+
+<script>
+const KEY = 'client-handover-v1';
+const STATUSES = { 'In use': 'st-in', 'Trial': 'st-trial', 'Not in use': 'st-no' };
+const DEFAULT_MODULES = [
+  ['Examination', 'In use'], ['Student Attendance', 'In use'], ['Student Leave Management', 'In use'],
+  ['GPS Tracking', 'In use'], ['Class Test', 'In use'], ['Front Desk (Utility Module)', 'Trial'], ['Fee Module', 'Not in use'],
+];
+
+// shortcut: data lives in this browser's localStorage only; use Export/Import to move it. Add a backend (Sheets/Supabase) if the team needs one shared list.
+let data = JSON.parse(localStorage.getItem(KEY) || '[]');
+let cur = data[0]?.id;
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const client = () => data.find(c => c.id === cur);
+const today = () => new Date().toISOString().slice(0, 10);
+
+function blank() {
+  return {
+    id: crypto.randomUUID(), client: '', date: today(), handedBy: '', handedTo: '',
+    stakeholders: [{ name: '', designation: '', mobile: '' }],
+    modules: DEFAULT_MODULES.map(([name, status]) => ({ name, status, notes: '' })),
+    openPoints: [],
+    access: [{ text: 'WhatsApp Daily Queries group', done: false }, { text: 'Asana project', done: false }],
+  };
+}
+
+// Walks "modules.2.notes" style paths; returns [parent, lastKey].
+function at(obj, path) {
+  const p = path.split('.'); const last = p.pop();
+  for (const k of p) obj = obj[k];
+  return [obj, last];
+}
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(data));
+  renderList(); renderSummary();
+}
+
+function renderList() {
+  $('#list').innerHTML = data.map(c => {
+    const open = c.openPoints.filter(p => !p.done).length;
+    return `<li data-id="${c.id}" class="${c.id === cur ? 'on' : ''}">${esc(c.client || 'Untitled client')}
+      <small>${esc(c.date)}${open ? ` · ${open} open point${open > 1 ? 's' : ''}` : ''}</small></li>`;
+  }).join('') || '<li style="color:var(--mute);cursor:default">No clients yet</li>';
+}
+
+const del = k => `<button class="x" data-act="del" data-k="${k}" aria-label="Remove">×</button>`;
+const checklist = (key, rows, placeholder) => rows.map((r, i) => `
+  <div class="row ck ${r.done ? 'done' : ''}">
+    <input type="checkbox" data-k="${key}.${i}.done" ${r.done ? 'checked' : ''} aria-label="Done">
+    <input type="text" data-k="${key}.${i}.text" value="${esc(r.text)}" placeholder="${placeholder}">
+    ${del(`${key}.${i}`)}
+  </div>`).join('');
+
+function renderEditor() {
+  const c = client();
+  if (!c) { $('#editor').innerHTML = '<p class="empty">Add a client to start a handover.</p>'; return; }
+  $('#editor').innerHTML = `
+  <div class="head">
+    <label>Client / School<input data-k="client" value="${esc(c.client)}" placeholder="Client name"></label>
+    <label>Handover date<input type="date" data-k="date" value="${esc(c.date)}"></label>
+    <label>Handed over by<input data-k="handedBy" value="${esc(c.handedBy)}"></label>
+    <label>Handed over to<input data-k="handedTo" value="${esc(c.handedTo)}"></label>
+    <div class="actions"><button data-act="print">Print / PDF</button><button data-act="remove-client">Delete</button></div>
+  </div>
+
+  <div class="card"><h2>Key stakeholders</h2>
+    <div class="row sh cols"><span>Name</span><span>Designation</span><span>Mobile</span><span></span></div>
+    ${c.stakeholders.map((s, i) => `<div class="row sh">
+      <input data-k="stakeholders.${i}.name" value="${esc(s.name)}" placeholder="Name">
+      <input data-k="stakeholders.${i}.designation" value="${esc(s.designation)}" placeholder="Designation">
+      <input type="tel" inputmode="tel" data-k="stakeholders.${i}.mobile" value="${esc(s.mobile)}" placeholder="98xxxxxxxx">
+      ${del(`stakeholders.${i}`)}</div>`).join('')}
+    <button class="add" data-act="add" data-k="stakeholders">+ Add stakeholder</button>
+  </div>
+
+  <div class="card"><h2>Modules</h2>
+    <div class="row md cols"><span>Module</span><span>Status</span><span>Notes / next step</span><span></span></div>
+    ${c.modules.map((m, i) => `<div class="row md">
+      <input data-k="modules.${i}.name" value="${esc(m.name)}" placeholder="Module">
+      <select data-k="modules.${i}.status" class="${STATUSES[m.status]}">${Object.keys(STATUSES).map(s => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <input data-k="modules.${i}.notes" value="${esc(m.notes)}" placeholder="e.g. Using HDFC system, agrees to switch, meeting needed">
+      ${del(`modules.${i}`)}</div>`).join('')}
+    <button class="add" data-act="add" data-k="modules">+ Add module</button>
+  </div>
+
+  <div class="card"><h2>Critical open points</h2>
+    ${checklist('openPoints', c.openPoints, 'Open point to resolve')}
+    <button class="add" data-act="add" data-k="openPoints">+ Add open point</button>
+  </div>
+
+  <div class="card"><h2>WhatsApp group / Asana access</h2>
+    ${checklist('access', c.access, 'Group or project')}
+    <button class="add" data-act="add" data-k="access">+ Add access item</button>
+  </div>`;
+}
+
+function renderSummary() {
+  const c = client(); if (!c) { $('#summary').innerHTML = ''; return; }
+  const by = s => c.modules.filter(m => m.status === s);
+  const modList = (s) => by(s).length ? `<table>${by(s).map(m => `<tr><td style="width:40%">${esc(m.name)}</td><td>${esc(m.notes)}</td></tr>`).join('')}</table>` : '<p class="meta">None</p>';
+  const ck = rows => rows.length ? `<table>${rows.map(r => `<tr><td style="width:24px">${r.done ? '✔' : '☐'}</td><td>${esc(r.text)}</td></tr>`).join('')}</table>` : '<p class="meta">None</p>';
+  $('#summary').innerHTML = `
+    <h1>Client Handover <span>·</span> ${esc(c.client)}</h1>
+    <p class="meta">Date: ${esc(c.date)}${c.handedBy ? ` · By: ${esc(c.handedBy)}` : ''}${c.handedTo ? ` · To: ${esc(c.handedTo)}` : ''}</p>
+    <h3>Key stakeholders</h3>
+    <table><tr><th>Name</th><th>Designation</th><th>Mobile</th></tr>${c.stakeholders.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.designation)}</td><td>${esc(s.mobile)}</td></tr>`).join('')}</table>
+    <h3>Modules currently in use</h3>${modList('In use')}
+    ${by('Trial').length ? `<h3>Modules on trial</h3>${modList('Trial')}` : ''}
+    <h3>Modules not in use</h3>${modList('Not in use')}
+    <h3>Critical open points</h3>${ck(c.openPoints)}
+    <h3>WhatsApp group / Asana access</h3>${ck(c.access)}`;
+}
+
+function select(id) { cur = id; renderEditor(); renderList(); renderSummary(); }
+
+$('#list').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) select(li.dataset.id); });
+$('#new').onclick = () => { const c = blank(); data.unshift(c); save(); select(c.id); $('[data-k=client]').focus(); };
+
+$('#editor').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  const [o, last] = at(client(), k);
+  o[last] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (e.target.type === 'checkbox') e.target.closest('.row').classList.toggle('done', e.target.checked);
+  if (e.target.tagName === 'SELECT') e.target.className = STATUSES[e.target.value];
+  save();
+});
+
+$('#editor').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const c = client(), k = b.dataset.k;
+  if (b.dataset.act === 'print') return window.print();
+  if (b.dataset.act === 'remove-client') {
+    if (!confirm(`Delete handover for "${c.client || 'Untitled client'}"? This cannot be undone.`)) return;
+    data = data.filter(x => x !== c); cur = data[0]?.id;
+  }
+  if (b.dataset.act === 'add') c[k].push({ stakeholders: { name: '', designation: '', mobile: '' }, modules: { name: '', status: 'In use', notes: '' } }[k] || { text: '', done: false });
+  if (b.dataset.act === 'del') { const [arr, i] = at(c, k); arr.splice(+i, 1); }
+  save(); renderEditor();
+});
+
+$('#export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = `client-handovers-${today()}.json`; a.click();
+};
+$('#importBtn').onclick = () => $('#import').click();
+$('#import').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const rows = JSON.parse(await f.text());
+    if (!Array.isArray(rows) || rows.some(r => !r.id || !Array.isArray(r.modules))) throw new Error('not a handover export');
+    const ids = new Set(rows.map(r => r.id));
+    data = [...rows, ...data.filter(c => !ids.has(c.id))]; // imported copies win over local ones with the same id
+    save(); select(data[0]?.id);
+  } catch (err) { alert('Could not import: ' + err.message); }
+  e.target.value = '';
+};
+
+// self-check
+console.assert(esc('<a "b">') === '&lt;a &quot;b&quot;&gt;', 'esc');
+{ const o = { m: [{ n: 1 }] }; const [p, k] = at(o, 'm.0.n'); p[k] = 2; console.assert(o.m[0].n === 2, 'at'); }
+
+renderList(); renderEditor(); renderSummary();
+</script>
+</body>
+</html>
