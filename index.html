@@ -129,8 +129,8 @@ function renderEditor() {
   <div class="head">
     <label>Client / School<input data-k="client" value="${esc(c.client)}" placeholder="Client name"></label>
     <label>Handover date<input type="date" data-k="date" value="${esc(c.date)}"></label>
-    <label>Handed over by<input data-k="handedBy" value="${esc(c.handedBy)}"></label>
-    <label>Handed over to<input data-k="handedTo" value="${esc(c.handedTo)}"></label>
+    <label>Existing RM<input data-k="handedBy" placeholder="Name" value="${esc(c.handedBy)}"></label>
+    <label>New RM<input data-k="handedTo" placeholder="Name" value="${esc(c.handedTo)}"></label>
     <div class="actions"><button data-act="print">Print / PDF</button><button data-act="remove-client">Delete</button></div>
   </div>
 
@@ -172,7 +172,7 @@ function renderSummary() {
   const ck = rows => rows.length ? `<table>${rows.map(r => `<tr><td style="width:24px">${r.done ? '✔' : '☐'}</td><td>${esc(r.text)}</td></tr>`).join('')}</table>` : '<p class="meta">None</p>';
   $('#summary').innerHTML = `
     <h1>Client Handover <span>·</span> ${esc(c.client)}</h1>
-    <p class="meta">Date: ${esc(c.date)}${c.handedBy ? ` · By: ${esc(c.handedBy)}` : ''}${c.handedTo ? ` · To: ${esc(c.handedTo)}` : ''}</p>
+    <p class="meta">Date: ${esc(c.date)}${c.handedBy ? ` · Existing RM: ${esc(c.handedBy)}` : ''}${c.handedTo ? ` · New RM: ${esc(c.handedTo)}` : ''}</p>
     <h3>Key stakeholders</h3>
     <table><tr><th>Name</th><th>Designation</th><th>Mobile</th></tr>${c.stakeholders.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.designation)}</td><td>${esc(s.mobile)}</td></tr>`).join('')}</table>
     <h3>Modules currently in use</h3>${modList('In use')}
