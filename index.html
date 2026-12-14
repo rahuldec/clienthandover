@@ -153,10 +153,7 @@
 <script>
 const KEY = 'client-handover-v1';
 const STATUSES = { 'In use': 'st-in', 'Trial': 'st-trial', 'Not in use': 'st-no' };
-const DEFAULT_MODULES = [
-  ['Examination', 'In use'], ['Student Attendance', 'In use'], ['Student Leave Management', 'In use'],
-  ['GPS Tracking', 'In use'], ['Class Test', 'In use'], ['Front Desk (Utility Module)', 'Trial'], ['Fee Module', 'Not in use'],
-];
+const MODULES = ['Fee', 'Examination', 'Attendance', 'Online Payments', 'Mobile App', 'Front Desk', 'Library', 'COE', 'NAAC', 'Advance', 'Admission'];
 
 // Handovers live on the server (api/handovers.js), shared by every signed-in user.
 // shortcut: edits are last-write-wins per handover; two people editing the same client at once can overwrite each other.
@@ -169,14 +166,14 @@ const client = () => data.find(c => c.id === cur);
 const hasRecording = c => /^https:\/\/\S+$/.test((c.recording || '').trim());
 const NATURES = ['Active', 'Inactive', 'Hyper-active'];
 const PAYMENTS = ['Clear', 'Pending', 'Overdue'];
-const pick = (k, val, opts) => `<select data-k="${k}"><option value="">Select</option>${opts.map(o => `<option ${o === val ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+const pick = (k, val, opts) => `<select data-k="${k}"><option value="">Select</option>${opts.map(o => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
 const today = () => new Date().toISOString().slice(0, 10);
 
 function blank() {
   return {
     id: crypto.randomUUID(), client: '', date: today(), handedBy: '', handedTo: '', recording: '', nature: '', payment: '', outstanding: '', paymentNotes: '',
     stakeholders: [{ name: '', designation: '', mobile: '' }],
-    modules: DEFAULT_MODULES.map(([name, status]) => ({ name, status, notes: '' })),
+    modules: MODULES.map(name => ({ name, status: 'In use', notes: '' })),
     customWork: [],
     openPoints: [],
     access: [{ text: 'WhatsApp Daily Queries group', done: false }, { text: 'Asana project', done: false }],
@@ -282,7 +279,7 @@ function renderEditor() {
   <div class="card"><h2>Modules</h2>
     <div class="row md cols"><span>Module</span><span>Status</span><span>Notes / next step</span><span></span></div>
     ${c.modules.map((m, i) => `<div class="row md">
-      <input data-k="modules.${i}.name" value="${esc(m.name)}" placeholder="Module">
+      ${pick(`modules.${i}.name`, m.name, MODULES.includes(m.name) || !m.name ? MODULES : [m.name, ...MODULES])}
       <select data-k="modules.${i}.status" class="${STATUSES[m.status]}">${Object.keys(STATUSES).map(s => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <input data-k="modules.${i}.notes" value="${esc(m.notes)}">
       ${del(`modules.${i}`)}</div>`).join('')}
@@ -344,7 +341,7 @@ $('#editor').addEventListener('input', e => {
   const [o, last] = at(client(), k);
   o[last] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (e.target.type === 'checkbox') e.target.closest('.row').classList.toggle('done', e.target.checked);
-  if (e.target.tagName === 'SELECT') e.target.className = STATUSES[e.target.value];
+  if (k.endsWith('.status')) e.target.className = STATUSES[e.target.value];
   if (k === 'recording') { e.target.classList.toggle('bad', !hasRecording(client())); $('#recErr').hidden = hasRecording(client()); }
   save();
 });
