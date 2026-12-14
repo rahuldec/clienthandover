@@ -141,9 +141,6 @@
   <h1><img src="logo.png" alt="">Client <span>Handover</span></h1>
   <button class="primary" id="new">+ New client</button>
   <ul id="list"></ul>
-  <div style="display:flex;gap:6px">
-    <button id="export" title="Download all handovers as JSON">Export</button>
-  </div>
   <p id="saveState" aria-live="polite"></p>
   <div class="me"><span>Signed in as<b id="meName"></b></span><button id="logout">Log out</button></div>
 </aside>
@@ -340,12 +337,6 @@ $('#editor').addEventListener('click', e => {
   if (b.dataset.act === 'del') { const [arr, i] = at(c, k); arr.splice(+i, 1); }
   save(); renderEditor();
 });
-
-$('#export').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  a.download = `client-handovers-${today()}.json`; a.click();
-};
 
 // self-check
 console.assert(esc('<a "b">') === '&lt;a &quot;b&quot;&gt;', 'esc');
