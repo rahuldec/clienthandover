@@ -64,9 +64,13 @@
   main { padding:28px 36px; max-width:960px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; }
   .card h2 { font-size:17px; margin-bottom:12px; }
-  .head { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-bottom:16px; }
+  .head { margin-bottom:16px; }
+  .head-top, .head-row { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
+  .head-top { margin-bottom:12px; } .head-top .grow { flex:1; min-width:240px; }
+  .head-row label { flex:1; min-width:160px; }
+  .head .actions button { height:39px; padding:0 18px; }
   .head label { display:flex; flex-direction:column; gap:4px; color:var(--mute); font-size:12px; }
-  .head input[data-k=client] { font:600 22px Lora,Georgia,serif; width:340px; }
+  .head input[data-k=client] { font:600 22px Lora,Georgia,serif; width:100%; }
   input,select,textarea { font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:7px; padding:6px 9px; }
   input:focus,select:focus,textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; }
   .row { display:grid; gap:8px; align-items:center; margin-bottom:8px; }
@@ -261,11 +265,15 @@ function renderEditor() {
   if (!c) { $('#editor').innerHTML = '<p class="empty">Add a client to start a handover.</p>'; return; }
   $('#editor').innerHTML = `
   <div class="head">
-    <label>Client / School<input data-k="client" value="${esc(c.client)}" placeholder="Client name"></label>
-    <label>Handover date<input type="date" data-k="date" value="${esc(c.date)}"></label>
-    <label>Existing RM <span class="req">*</span><input data-k="handedBy" placeholder="Name" value="${esc(c.handedBy)}" aria-required="true" class="${(c.handedBy || '').trim() ? '' : 'bad'}"></label>
-    <label>New RM <span class="req">*</span><input data-k="handedTo" placeholder="Name" value="${esc(c.handedTo)}" aria-required="true" class="${(c.handedTo || '').trim() ? '' : 'bad'}"></label>
+   <div class="head-top">
+    <label class="grow">Client / School<input data-k="client" value="${esc(c.client)}" placeholder="Client name"></label>
     <div class="actions"><button data-act="print">Print / PDF</button><button data-act="remove-client">Delete</button></div>
+   </div>
+   <div class="head-row">
+    <label>Handover date<input type="date" data-k="date" value="${esc(c.date)}"></label>
+    <label><span>Existing RM <b class="req">*</b></span><input data-k="handedBy" placeholder="Name" value="${esc(c.handedBy)}" aria-required="true" class="${(c.handedBy || '').trim() ? '' : 'bad'}"></label>
+    <label><span>New RM <b class="req">*</b></span><input data-k="handedTo" placeholder="Name" value="${esc(c.handedTo)}" aria-required="true" class="${(c.handedTo || '').trim() ? '' : 'bad'}"></label>
+   </div>
   </div>
 
   <div class="card"><h2>Client status</h2>
