@@ -84,6 +84,9 @@
   select.st-in { color:var(--ok); } select.st-trial { color:var(--warn); } select.st-no { color:var(--no); }
   .actions { display:flex; gap:8px; margin-left:auto; }
   .req { color:var(--no); }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .grid2 label { display:flex; flex-direction:column; gap:4px; color:var(--mute); font-size:12px; }
+  .grid2 select, .grid2 input { color:var(--ink); font-size:14px; }
   input.rec { width:100%; } input.rec.bad { border-color:var(--no); }
   .rec-err { color:var(--no); font-size:12px; margin:6px 0 0; }
   #list .miss { color:var(--no); }
@@ -164,13 +167,17 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const client = () => data.find(c => c.id === cur);
 const hasRecording = c => /^https:\/\/\S+$/.test((c.recording || '').trim());
+const NATURES = ['Active', 'Inactive', 'Hyper-active'];
+const PAYMENTS = ['Clear', 'Pending', 'Overdue'];
+const pick = (k, val, opts) => `<select data-k="${k}"><option value="">Select</option>${opts.map(o => `<option ${o === val ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
 const today = () => new Date().toISOString().slice(0, 10);
 
 function blank() {
   return {
-    id: crypto.randomUUID(), client: '', date: today(), handedBy: '', handedTo: '', recording: '',
+    id: crypto.randomUUID(), client: '', date: today(), handedBy: '', handedTo: '', recording: '', nature: '', payment: '', outstanding: '', paymentNotes: '',
     stakeholders: [{ name: '', designation: '', mobile: '' }],
     modules: DEFAULT_MODULES.map(([name, status]) => ({ name, status, notes: '' })),
+    customWork: [],
     openPoints: [],
     access: [{ text: 'WhatsApp Daily Queries group', done: false }, { text: 'Asana project', done: false }],
   };
@@ -248,6 +255,15 @@ function renderEditor() {
     <div class="actions"><button data-act="print">Print / PDF</button><button data-act="remove-client">Delete</button></div>
   </div>
 
+  <div class="card"><h2>Client status</h2>
+    <div class="grid2">
+      <label>Nature of client${pick('nature', c.nature, NATURES)}</label>
+      <label>Payment status${pick('payment', c.payment, PAYMENTS)}</label>
+      <label>Outstanding amount (₹)<input type="number" min="0" step="any" inputmode="decimal" data-k="outstanding" value="${esc(c.outstanding)}"></label>
+      <label>Payment notes<input data-k="paymentNotes" value="${esc(c.paymentNotes)}"></label>
+    </div>
+  </div>
+
   <div class="card"><h2>Google Meet recording <span class="req" title="Mandatory">*</span></h2>
     <input type="url" data-k="recording" value="${esc(c.recording)}" placeholder="https://" aria-label="Google Meet recording link (mandatory)" aria-required="true" class="rec ${hasRecording(c) ? '' : 'bad'}">
     <p class="rec-err" id="recErr" ${hasRecording(c) ? 'hidden' : ''}>Mandatory: paste the Google Meet recording link (starting with https://).</p>
@@ -273,6 +289,15 @@ function renderEditor() {
     <button class="add" data-act="add" data-k="modules">+ Add module</button>
   </div>
 
+  <div class="card"><h2>Custom work</h2>
+    ${(c.customWork ||= []).length ? '<div class="row md cols" style="grid-template-columns:1fr 1.6fr 32px"><span>Custom work</span><span>Details</span><span></span></div>' : ''}
+    ${c.customWork.map((w, i) => `<div class="row" style="grid-template-columns:1fr 1.6fr 32px">
+      <input data-k="customWork.${i}.name" value="${esc(w.name)}" aria-label="Custom work">
+      <input data-k="customWork.${i}.notes" value="${esc(w.notes)}" aria-label="Details">
+      ${del(`customWork.${i}`)}</div>`).join('')}
+    <button class="add" data-act="add" data-k="customWork">+ Add custom work</button>
+  </div>
+
   <div class="card"><h2>Critical open points</h2>
     ${checklist('openPoints', c.openPoints, 'Open point to resolve')}
     <button class="add" data-act="add" data-k="openPoints">+ Add open point</button>
@@ -293,11 +318,18 @@ function renderSummary() {
     <h1>Client Handover <span>·</span> ${esc(c.client)}</h1>
     <p class="meta">Date: ${esc(c.date)}${c.handedBy ? ` · Existing RM: ${esc(c.handedBy)}` : ''}${c.handedTo ? ` · New RM: ${esc(c.handedTo)}` : ''}</p>
     <p class="meta">Google Meet recording: ${esc(c.recording)}</p>
+    <h3>Client status</h3>
+    <table>
+      <tr><td style="width:40%">Nature of client</td><td>${esc(c.nature || '—')}</td></tr>
+      <tr><td>Payment status</td><td>${esc(c.payment || '—')}${c.outstanding ? ` · Outstanding ₹${esc(Number(c.outstanding).toLocaleString('en-IN'))}` : ''}</td></tr>
+      ${c.paymentNotes ? `<tr><td>Payment notes</td><td>${esc(c.paymentNotes)}</td></tr>` : ''}
+    </table>
     <h3>Key stakeholders</h3>
     <table><tr><th>Name</th><th>Designation</th><th>Mobile</th></tr>${c.stakeholders.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.designation)}</td><td>${esc(s.mobile)}</td></tr>`).join('')}</table>
     <h3>Modules currently in use</h3>${modList('In use')}
     ${by('Trial').length ? `<h3>Modules on trial</h3>${modList('Trial')}` : ''}
     <h3>Modules not in use</h3>${modList('Not in use')}
+    <h3>Custom work</h3>${(c.customWork || []).length ? `<table>${c.customWork.map(w => `<tr><td style="width:40%">${esc(w.name)}</td><td>${esc(w.notes)}</td></tr>`).join('')}</table>` : '<p class="meta">None</p>'}
     <h3>Critical open points</h3>${ck(c.openPoints)}
     <h3>WhatsApp group / Asana access</h3>${ck(c.access)}`;
 }
@@ -333,7 +365,7 @@ $('#editor').addEventListener('click', e => {
     }).catch(err => { b.disabled = false; alert('Could not delete: ' + err.message); });
     return;
   }
-  if (b.dataset.act === 'add') c[k].push({ stakeholders: { name: '', designation: '', mobile: '' }, modules: { name: '', status: 'In use', notes: '' } }[k] || { text: '', done: false });
+  if (b.dataset.act === 'add') c[k].push({ stakeholders: { name: '', designation: '', mobile: '' }, modules: { name: '', status: 'In use', notes: '' }, customWork: { name: '', notes: '' } }[k] || { text: '', done: false });
   if (b.dataset.act === 'del') { const [arr, i] = at(c, k); arr.splice(+i, 1); }
   save(); renderEditor();
 });
