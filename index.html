@@ -88,7 +88,7 @@
   .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
   .grid2 label { display:flex; flex-direction:column; gap:4px; color:var(--mute); font-size:12px; }
   .grid2 select, .grid2 input { color:var(--ink); font-size:14px; }
-  input.rec { width:100%; } input.rec.bad, select.bad { border-color:var(--no); }
+  input.rec { width:100%; } input.rec.bad, select.bad, .head input.bad { border-color:var(--no); }
   .rec-err { color:var(--no); font-size:12px; margin:6px 0 0; }
   #list .miss { color:var(--no); }
   #saveState { margin:0; font-size:12px; color:var(--mute); } #saveState.bad { color:var(--no); font-weight:600; }
@@ -169,6 +169,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const client = () => data.find(c => c.id === cur);
 const hasRecording = c => /^https:\/\/\S+$/.test((c.recording || '').trim());
+const rmMissing = c => !(c.handedBy || '').trim() || !(c.handedTo || '').trim();
 const unsetModules = c => c.modules.filter(m => !m.status).length;
 document.getElementById('module-list').innerHTML = MODULES.map(m => `<option value="${m}">`).join('');
 const WORK_TYPES = ['Utility', 'Report', 'Other'];
@@ -236,7 +237,7 @@ function renderList() {
   $('#list').innerHTML = data.map(c => {
     const open = c.openPoints.filter(p => !p.done).length;
     return `<li data-id="${c.id}" class="${c.id === cur ? 'on' : ''}">${esc(c.client || 'Untitled client')}
-      <small>${esc(c.date)}${open ? ` · ${open} open point${open > 1 ? 's' : ''}` : ''}${hasRecording(c) ? '' : ' · <span class="miss">Recording missing</span>'}${unsetModules(c) ? ` · <span class="miss">${unsetModules(c)} module status not set</span>` : ''}</small></li>`;
+      <small>${esc(c.date)}${open ? ` · ${open} open point${open > 1 ? 's' : ''}` : ''}${rmMissing(c) ? ' · <span class="miss">RM missing</span>' : ''}${hasRecording(c) ? '' : ' · <span class="miss">Recording missing</span>'}${unsetModules(c) ? ` · <span class="miss">${unsetModules(c)} module status not set</span>` : ''}</small></li>`;
   }).join('') || '<li style="color:var(--mute);cursor:default">No clients yet</li>';
 }
 
@@ -262,8 +263,8 @@ function renderEditor() {
   <div class="head">
     <label>Client / School<input data-k="client" value="${esc(c.client)}" placeholder="Client name"></label>
     <label>Handover date<input type="date" data-k="date" value="${esc(c.date)}"></label>
-    <label>Existing RM<input data-k="handedBy" placeholder="Name" value="${esc(c.handedBy)}"></label>
-    <label>New RM<input data-k="handedTo" placeholder="Name" value="${esc(c.handedTo)}"></label>
+    <label>Existing RM <span class="req">*</span><input data-k="handedBy" placeholder="Name" value="${esc(c.handedBy)}" aria-required="true" class="${(c.handedBy || '').trim() ? '' : 'bad'}"></label>
+    <label>New RM <span class="req">*</span><input data-k="handedTo" placeholder="Name" value="${esc(c.handedTo)}" aria-required="true" class="${(c.handedTo || '').trim() ? '' : 'bad'}"></label>
     <div class="actions"><button data-act="print">Print / PDF</button><button data-act="remove-client">Delete</button></div>
   </div>
 
@@ -363,6 +364,7 @@ $('#editor').addEventListener('input', e => {
   if (e.target.type === 'checkbox') e.target.closest('.row').classList.toggle('done', e.target.checked);
   if (k.endsWith('.status')) e.target.className = STATUSES[e.target.value] || 'bad';
   if (k.startsWith('modules.') && k.endsWith('.status')) { save(); renderEditor(); return; } // moves the row between the two sections
+  if (k === 'handedBy' || k === 'handedTo') e.target.classList.toggle('bad', !e.target.value.trim());
   if (k === 'recording') { e.target.classList.toggle('bad', !hasRecording(client())); $('#recErr').hidden = hasRecording(client()); }
   save();
 });
@@ -371,6 +373,7 @@ $('#editor').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const c = client(), k = b.dataset.k;
   if (b.dataset.act === 'print') {
+    if (rmMissing(c)) { $('.head input.bad')?.focus(); return alert('Enter both Existing RM and New RM before printing.'); }
     if (unsetModules(c)) { $('#editor select.bad')?.focus(); return alert(`Set the status for every module before printing (${unsetModules(c)} not set).`); }
     if (!hasRecording(c)) { $('#recErr').hidden = false; $('[data-k=recording]').focus(); return alert('Add the Google Meet recording link before printing. It is mandatory.'); }
     return window.print();
